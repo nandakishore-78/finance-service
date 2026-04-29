@@ -1,69 +1,96 @@
-# Finance Application
-This is a simple microservices-based application which exposes a RESTful API. It is written in Java using the Spring Boot framework. It is intended for use as part of the SESC module at Leeds Beckett University.
+# Finance Service
 
-![component diagram](src/main/resources/static/finance.png "Component Diagram")
+A RESTful microservice that handles student finance accounts and invoices for a university student management system. Part of a three-service microservices architecture built for the Software Engineering for Service Computing module at Leeds Beckett University.
+
+The service exposes a HATEOAS-compliant REST API and integrates with both the Student Portal and Library Service. It also includes a Thymeleaf-based payment portal so students can pay outstanding invoices through a browser.
 
 ## Features
-1. Create Account - create a finance account by passing a student ID.
-2. Query Account - find a finance account by passing a student ID. The response shows whether the account has an outstanding balance.
-3. View Invoice - view all invoices or a single invoice, by invoice ID.
-4. Create Invoice - create a new outstanding invoice by passing a student ID.
-5. Pay Invoice - pay an outstanding invoice.
-6. Cancel Invoice - cancel an outstanding invoice.
 
-## Integrations
-### 1. Database
-The application integrates with a MariaDB relational database.</br>
-Scripts to create the database schema can be found in the migrations folder and are run automatically by docker-compose.
+- Create and query finance accounts linked to student IDs
+- Create, view, pay, and cancel invoices
+- Outstanding balance check used for graduation eligibility
+- Web-based payment portal (`/portal`)
+- HATEOAS links on all responses
 
-### 2. Student
-The application integrates with the [Student microservice](https://github.com/tvergilio/student) via REST.
-1. When a student is created, a request is sent to this application to create an account.
-2. When a student enrols in a course, a request is sent to this application to create an invoice.
-3. When checking the eligibility to graduate, a request is sent to this application to see if there are any outstanding invoices.
+## Tech stack
 
-### 3. Library
-The application integrates with the [Library microservice](https://github.com/AidanCurley/CESBooks) via REST.
-1. When a book is returned late, a fine is issued. A request is sent to this application to create an invoice.
-2. The invoice must be paid via this application's Payment Portal.
+- Java 11
+- Spring Boot
+- Gradle
+- MariaDB
+- Docker / Docker Compose
+- Spring HATEOAS
+- Thymeleaf
 
-## Demos
-### Launching the application and using the RESTful API
-[![Watch the demo.](http://img.youtube.com/vi/zN4qPE-a5Xs/hqdefault.jpg)](https://youtu.be/zN4qPE-a5Xs)
-### The Invoice Payment Portal
-[![Watch the demo.](http://img.youtube.com/vi/oLiHyhMdSwA/hqdefault.jpg)](https://youtu.be/oLiHyhMdSwA)
-### Running Automated Tests
-[![Watch the demo.](http://img.youtube.com/vi/Nqa4v2hf-IY/hqdefault.jpg)](https://youtu.be/Nqa4v2hf-IY)
+## Running with Docker Compose
 
-## Run using Docker Compose
-1. Rename the `.env.example` file inside the `finance` directory to `.env`:<br/>
-2. From the `finance` directory, run the app and db services:<br/>
-   `docker-compose up`
+This is the recommended way to run the service locally. Start this service before the Student Portal, as the portal depends on it.
 
-## Test using Postman
-Download Postman from https://www.postman.com/ and import the collections found in the `finance/postman` directory.
+1. Copy `.env.example` to `.env` and fill in your values (see Configuration below)
+2. Start the containers:
+   ```bash
+   docker-compose up
+   ```
 
-## Contributing
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-Please make sure to update tests as appropriate.
+The service starts on port `8081`.
 
-## License
-Copyright (c) 2021 Thalita Vergilio
+## Running locally (without Docker)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Start a MariaDB instance on port `3308`
+2. In `src/main/resources/application.properties`, uncomment and set the datasource username, password, and local URL lines
+3. Run the migrations in `migrations/mysql-migrations.sql`
+4. Build and run:
+   ```bash
+   ./gradlew bootRun
+   ```
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## Configuration
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Create a `.env` file in the project root with the following variables (not committed for security):
+
+```
+DB_NAME=finance
+DB_APPLICATION_USER=<your_db_user>
+DB_APPLICATION_PASSWORD=<your_db_password>
+DB_ROOT_PASSWORD=<your_root_password>
+```
+
+These are injected by Docker Compose at runtime. The `application.properties` file reads credentials from environment variables — no hardcoded passwords anywhere in the codebase.
+
+## API reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/accounts` | Create a finance account for a student |
+| GET | `/accounts/student/{studentId}` | Get account by student ID (includes balance status) |
+| GET | `/invoices` | List all invoices |
+| GET | `/invoices/{id}` | Get a single invoice |
+| POST | `/invoices` | Create an invoice (requires student ID and type) |
+| PUT | `/invoices/{id}/pay` | Mark an invoice as paid |
+| DELETE | `/invoices/{id}` | Cancel an invoice |
+
+A Postman collection covering all endpoints is in the `postman/` directory.
+
+## Running the tests
+
+Integration tests run against an in-memory H2 database — no external services needed:
+
+```bash
+./gradlew test
+```
+
+## Architecture
+
+This is one of three services in the system:
+
+```
+Student Portal  ──►  Finance Service  (this)
+                ──►  Library Service
+Library Service ──►  Finance Service
+```
+
+When a student enrols in a course, the portal calls this service to generate an invoice. When checking graduation eligibility, the portal queries this service to confirm no outstanding balances. The Library Service also calls this service when a book is returned late, raising a fine as an invoice.
+
+## Module
+
+Software Engineering for Service Computing — Leeds Beckett University
